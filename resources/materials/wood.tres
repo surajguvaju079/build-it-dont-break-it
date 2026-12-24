@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BridgeMaterial" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/construction/bridge_material.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"wood"
+display_name = "Wood"
+color = Color(0.72, 0.45, 0.23, 1)
+cost_per_pixel = 0.25
+max_length = 180.0
+stiffness = 0.92
+tensile_strength = 9000.0
+compression_strength = 7500.0
+failure_strain = 0.14
+failure_delay = 0.25
+density = 0.006

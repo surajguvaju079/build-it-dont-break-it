@@ -1,0 +1,31 @@
+; Build It, Don't Break It — Godot 4.5
+config_version=5
+
+[application]
+config/name="Build It, Don't Break It"
+run/main_scene="res://scenes/main/main.tscn"
+config/features=PackedStringArray("4.5", "Mobile")
+config/icon="res://assets/ui/icon.svg"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=0
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+environment/defaults/default_clear_color=Color(0.68, 0.87, 0.94, 1)
+textures/default_filters/use_nearest_mipmap_filter=false
+
+[physics]
+common/physics_ticks_per_second=60
+2d/default_gravity=520.0
+
+[input_devices]
+pointing/emulate_mouse_from_touch=true
+pointing/emulate_touch_from_mouse=false
