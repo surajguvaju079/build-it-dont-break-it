@@ -10,6 +10,9 @@ extends Node2D
 @onready var renderer: BridgeRenderer = $BridgeWorkspace/BridgeRenderer
 @onready var hud: GameHUD = $UI/HUD
 @onready var valley: Valley = $Valley
+@onready var effects: GameEffects = $GameEffects
+@onready var audio_feedback: AudioFeedback = $AudioFeedback
+var feedback_elapsed: float = 0.0
 
 func _ready() -> void:
 	model.configure(level)
@@ -21,9 +24,13 @@ func _ready() -> void:
 	construction.model = model
 	construction.selected_material = materials[0]
 	model.changed.connect(solver.rebuild)
+	model.changed.connect(renderer.queue_redraw)
 	model.budget_changed.connect(hud.set_budget)
 	model.rejected.connect(hud.set_hint)
 	construction.hint.connect(hud.set_hint)
+	construction.preview_changed.connect(hud.set_preview)
+	construction.placement_finished.connect(effects.placement)
+	effects.cue_requested.connect(audio_feedback.play)
 	hud.material_selected.connect(_select_material)
 	hud.start_requested.connect(start_simulation)
 	hud.restart_requested.connect(restart)
@@ -34,7 +41,7 @@ func _ready() -> void:
 	state.state_changed.connect(_state_changed)
 	vehicle.crossed.connect(func() -> void: state.transition(GameStateManager.State.LEVEL_COMPLETED))
 	vehicle.fell.connect(func() -> void: state.transition(GameStateManager.State.LEVEL_FAILED))
-	solver.beam_broken.connect(func(_index: int) -> void: hud.set_hint("Snap! Red beams are overloaded. Watch the truck or restart to reinforce."))
+	solver.beam_broken.connect(_beam_broken)
 	hud.configure(level, materials)
 	solver.rebuild()
 
@@ -44,14 +51,21 @@ func start_simulation() -> void:
 	construction.cancel()
 	model.restore()
 	state.transition(GameStateManager.State.SIMULATING)
-	hud.set_hint("Truck crossing…  Red = high stress  ·  Restart keeps your design")
+	hud.set_crossing(0.0, 0.0, 0)
+	effects.cue_requested.emit(&"start")
+	hud.set_hint("Truck crossing…  Amber = heavy load  ·  Red / ! = overload  ·  Restart keeps your design")
 
 func restart() -> void:
 	solver.active = false
 	solver.vehicle_loads.clear()
 	vehicle.reset_vehicle(level)
-	state.transition(GameStateManager.State.BUILDING)
+	if state.state == GameStateManager.State.BUILDING:
+		hud.set_state(GameStateManager.State.BUILDING)
+	else:
+		state.transition(GameStateManager.State.BUILDING)
 	model.restore()
+	audio_feedback.stop()
+	effects.restart_effect(model)
 	construction.cancel()
 	construction.delete_mode = false
 	hud.set_hint("Design restored. Tap two points or drag to build. Add triangles for strength.")
@@ -64,6 +78,15 @@ func _state_changed(next: GameStateManager.State) -> void:
 	if not solver.active:
 		solver.vehicle_loads.clear()
 	hud.set_state(next)
+	renderer.set_process(solver.active)
+	renderer.queue_redraw()
+	if next == GameStateManager.State.LEVEL_COMPLETED:
+		hud.set_crossing(1.0, _max_stress(), _broken_count())
+		effects.complete(vehicle.position)
+	elif next == GameStateManager.State.LEVEL_FAILED:
+		hud.result_detail.text = vehicle.failure_reason + "\nYour design is saved — restart to improve it."
+		effects.burst(Vector2(vehicle.position.x, minf(vehicle.position.y, 595)), Color("b6f1eb"), 20, true)
+		effects.cue_requested.emit(&"failure")
 	construction.queue_redraw()
 
 func _select_material(index: int) -> void:
@@ -97,3 +120,33 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			start_simulation()
 		elif event.keycode == KEY_R:
 			restart()
+
+func _process(delta: float) -> void:
+	if state.state != GameStateManager.State.SIMULATING:
+		return
+	feedback_elapsed += delta
+	if feedback_elapsed < 0.1:
+		return
+	feedback_elapsed = 0.0
+	var progress: float = (vehicle.position.x - level.vehicle_start.x) / (level.goal_x - level.vehicle_start.x)
+	hud.set_crossing(progress, _max_stress(), _broken_count())
+
+func _max_stress() -> float:
+	var peak: float = 0.0
+	for beam: BridgeBeam in model.beams:
+		if not beam.broken:
+			peak = maxf(peak, beam.stress)
+	return peak
+
+func _broken_count() -> int:
+	var count: int = 0
+	for beam: BridgeBeam in model.beams:
+		if beam.broken:
+			count += 1
+	return count
+
+func _beam_broken(index: int) -> void:
+	var beam: BridgeBeam = model.beams[index]
+	var at: Vector2 = (model.points[beam.a].position + model.points[beam.b].position) * 0.5
+	effects.broken(at, beam.material.color)
+	hud.set_hint("SNAP! Overloaded member broke. Reinforce this joint with a triangle or stronger material.")

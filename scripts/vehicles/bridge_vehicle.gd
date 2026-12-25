@@ -6,7 +6,9 @@ var level: LevelConfig
 var solver: StructuralSolver
 var running: bool = false
 var elapsed: float = 0.0
+var failure_reason: String = ""
 var wheel_angle: float = 0.0
+var drawing_styles: Dictionary[Color, StyleBoxFlat] = {}
 @export var weight_scale: float = 1.0
 
 func reset_vehicle(config: LevelConfig) -> void:
@@ -15,6 +17,7 @@ func reset_vehicle(config: LevelConfig) -> void:
 	velocity = Vector2.ZERO
 	rotation = 0.0
 	elapsed = 0.0
+	failure_reason = ""
 	wheel_angle = 0.0
 	running = false
 	queue_redraw()
@@ -31,6 +34,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if position.y > level.fail_y or elapsed > level.time_limit:
 		running = false
+		failure_reason = "The truck fell. Add triangles or reinforce red beams." if position.y > level.fail_y else "The truck got stuck. Check the road for gaps and steep bends."
 		fell.emit()
 	elif position.x >= level.goal_x and is_on_floor():
 		running = false
@@ -73,7 +77,10 @@ func _draw() -> void:
 		draw_line(Vector2(x, 16) - spoke, Vector2(x, 16) + spoke, Color("557e86"), 2, true)
 
 func _box(color: Color, radius: int) -> StyleBoxFlat:
+	if drawing_styles.has(color):
+		return drawing_styles[color]
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(radius)
+	drawing_styles[color] = box
 	return box

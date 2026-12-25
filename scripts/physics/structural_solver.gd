@@ -11,35 +11,61 @@ var model: BridgeModel
 var active: bool = false
 var roads: Array[AnimatableBody2D] = []
 var road_shapes: Array[RectangleShape2D] = []
+var deck_indices: Array[int] = []
+var constraints_forward: Array[BridgeBeam] = []
+var constraints_backward: Array[BridgeBeam] = []
 var vehicle_loads: Array[Dictionary] = []
 
 func _ready() -> void:
 	process_physics_priority = -10
 
 func rebuild() -> void:
-	for road: AnimatableBody2D in roads:
-		road.collision_layer = 0
-		road.queue_free()
-	roads.clear()
-	road_shapes.clear()
-	for point: BridgePoint in model.points:
-		point.mass = 1.0
-	for i: int in model.beams.size():
-		var beam: BridgeBeam = model.beams[i]
-		model.points[beam.a].mass += beam.rest_length * beam.material.density * 0.5
-		model.points[beam.b].mass += beam.rest_length * beam.material.density * 0.5
+	# Reuse indexed bodies on edits. Non-road members never need collision shapes.
+	while roads.size() > model.beams.size():
+		var removed: AnimatableBody2D = roads.pop_back()
+		removed.collision_layer = 0
+		removed.queue_free()
+		road_shapes.pop_back()
+	while roads.size() < model.beams.size():
 		var body := AnimatableBody2D.new()
 		body.sync_to_physics = false
 		body.collision_layer = 0
 		body.collision_mask = 0
-		body.set_meta("beam_index", i)
-		var collision := CollisionShape2D.new()
-		var shape := RectangleShape2D.new()
-		collision.shape = shape
-		body.add_child(collision)
 		add_child(body)
 		roads.append(body)
-		road_shapes.append(shape)
+		road_shapes.append(null)
+	deck_indices.clear()
+	constraints_forward.clear()
+	for point: BridgePoint in model.points:
+		point.mass = 1.0
+	for beam: BridgeBeam in model.beams:
+		model.points[beam.a].mass += beam.rest_length * beam.material.density * 0.5
+		model.points[beam.b].mass += beam.rest_length * beam.material.density * 0.5
+	for i: int in model.beams.size():
+		var beam: BridgeBeam = model.beams[i]
+		beam.point_a = model.points[beam.a]
+		beam.point_b = model.points[beam.b]
+		beam.inverse_a = beam.point_a.inverse_mass()
+		beam.inverse_b = beam.point_b.inverse_mass()
+		beam.inverse_sum = beam.inverse_a + beam.inverse_b
+		beam.tension_capacity = beam.material.tensile_strength * pow(120.0 / maxf(80.0, beam.rest_length), 0.6)
+		beam.compression_capacity = beam.material.compression_strength * pow(120.0 / maxf(80.0, beam.rest_length), 1.5)
+		if beam.inverse_sum > 0.0 and not beam.broken:
+			constraints_forward.append(beam)
+		roads[i].collision_layer = 0
+		roads[i].set_meta("beam_index", i)
+		var deck: bool = absf(beam.point_a.rest.y - model.level.road_height) < 1.0 and absf(beam.point_b.rest.y - model.level.road_height) < 1.0
+		if not deck or not beam.material.driveable:
+			continue
+		deck_indices.append(i)
+		if road_shapes[i] == null:
+			var collision := CollisionShape2D.new()
+			var shape := RectangleShape2D.new()
+			collision.shape = shape
+			roads[i].add_child(collision)
+			road_shapes[i] = shape
+	constraints_backward.assign(constraints_forward)
+	constraints_backward.reverse()
 	_update_roads()
 
 func _physics_process(delta: float) -> void:
@@ -65,10 +91,10 @@ func _physics_process(delta: float) -> void:
 	for substep: int in substeps:
 		_integrate(step)
 		for iteration: int in iterations:
-			# Alternate direction to avoid a persistent left/right solver bias.
-			for k: int in model.beams.size():
-				var index: int = k if iteration % 2 == 0 else model.beams.size() - 1 - k
-				_constrain(model.beams[index], step)
+			# Preserve the original alternating constraint order.
+			var members: Array[BridgeBeam] = constraints_forward if iteration % 2 == 0 else constraints_backward
+			for member: BridgeBeam in members:
+				_constrain(member, step)
 	_update_failure(delta)
 	_update_roads()
 
@@ -85,8 +111,8 @@ func _integrate(step: float) -> void:
 func _constrain(beam: BridgeBeam, step: float) -> void:
 	if beam.broken:
 		return
-	var a: BridgePoint = model.points[beam.a]
-	var b: BridgePoint = model.points[beam.b]
+	var a: BridgePoint = beam.point_a
+	var b: BridgePoint = beam.point_b
 	var difference: Vector2 = b.position - a.position
 	var length: float = difference.length()
 	if length < 0.001:
@@ -94,7 +120,7 @@ func _constrain(beam: BridgeBeam, step: float) -> void:
 	var error: float = length - beam.rest_length
 	if beam.material.tension_only and error <= 0.0:
 		return
-	var inverse_sum: float = a.inverse_mass() + b.inverse_mass()
+	var inverse_sum: float = beam.inverse_sum
 	if inverse_sum == 0.0:
 		return
 	var correction: float = error * beam.material.stiffness / inverse_sum
@@ -104,18 +130,17 @@ func _constrain(beam: BridgeBeam, step: float) -> void:
 		beam.compression = error < 0.0
 	beam.peak_strain = maxf(beam.peak_strain, absf(error) / beam.rest_length)
 	var offset: Vector2 = difference / length * correction
-	a.position += offset * a.inverse_mass()
-	b.position -= offset * b.inverse_mass()
+	a.position += offset * beam.inverse_a
+	b.position -= offset * beam.inverse_b
 
 func _update_failure(delta: float) -> void:
+	var fractured: bool = false
 	for i: int in model.beams.size():
 		var beam: BridgeBeam = model.beams[i]
 		if beam.broken:
 			continue
-		var strength: float = beam.material.compression_strength if beam.compression else beam.material.tensile_strength
-		# Longer spans lose capacity, especially in compression (buckling proxy).
-		var length_factor: float = pow(120.0 / maxf(80.0, beam.rest_length), 1.5 if beam.compression else 0.6)
-		var ratio: float = beam.peak_force / maxf(1.0, strength * length_factor)
+		var capacity: float = beam.compression_capacity if beam.compression else beam.tension_capacity
+		var ratio: float = beam.peak_force / maxf(1.0, capacity)
 		ratio = maxf(ratio, beam.peak_strain / beam.material.failure_strain)
 		beam.stress = lerpf(beam.stress, ratio, 1.0 - exp(-delta * 12.0))
 		if beam.stress > 1.0:
@@ -124,18 +149,19 @@ func _update_failure(delta: float) -> void:
 			beam.fatigue = maxf(0.0, beam.fatigue - delta * 0.5)
 		if beam.fatigue >= beam.material.failure_delay:
 			beam.broken = true
+			fractured = true
 			beam_broken.emit(i)
+	if fractured:
+		constraints_forward = constraints_forward.filter(func(beam: BridgeBeam) -> bool: return not beam.broken)
+		constraints_backward.assign(constraints_forward)
+		constraints_backward.reverse()
 
 func _update_roads() -> void:
-	for i: int in roads.size():
+	for i: int in deck_indices:
 		var beam: BridgeBeam = model.beams[i]
 		var a: Vector2 = model.points[beam.a].position
 		var b: Vector2 = model.points[beam.b].position
-		var rest_a: Vector2 = model.points[beam.a].rest
-		var rest_b: Vector2 = model.points[beam.b].rest
-		# Only members placed along the road deck become drivable surfaces.
-		var deck: bool = absf(rest_a.y - model.level.road_height) < 1.0 and absf(rest_b.y - model.level.road_height) < 1.0
-		roads[i].collision_layer = 1 if active and deck and beam.material.driveable and not beam.broken else 0
+		roads[i].collision_layer = 1 if active and not beam.broken else 0
 		roads[i].position = (a + b) * 0.5 + Vector2(0, 5)
 		roads[i].rotation = (b - a).angle()
 		road_shapes[i].size = Vector2(maxf(a.distance_to(b), 1.0), 10)

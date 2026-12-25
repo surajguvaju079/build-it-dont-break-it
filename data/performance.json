@@ -1,0 +1,40 @@
+{
+  "engine": "4.5-stable (official)",
+  "measured_steps": 180,
+  "physics_hz": 60,
+  "results": [
+    {
+      "active_road_colliders": 0,
+      "finite_and_fixed_anchors": true,
+      "max_observed_strain": 0.0000030517578125,
+      "mean_ms": 2.57330555555556,
+      "members": 15,
+      "p95_ms": 4.068
+    },
+    {
+      "active_road_colliders": 0,
+      "finite_and_fixed_anchors": true,
+      "max_observed_strain": 0.00000753402709960938,
+      "mean_ms": 10.4968611111111,
+      "members": 60,
+      "p95_ms": 15.073
+    },
+    {
+      "active_road_colliders": 0,
+      "finite_and_fixed_anchors": true,
+      "max_observed_strain": 0.00568866729736328,
+      "mean_ms": 22.28605,
+      "members": 120,
+      "p95_ms": 31.591
+    },
+    {
+      "active_road_colliders": 12,
+      "finite_and_fixed_anchors": true,
+      "max_observed_strain": 0.0004364013671875,
+      "mean_ms": 47.5636333333333,
+      "members": 240,
+      "p95_ms": 68.134
+    }
+  ],
+  "warmup_steps": 30
+}

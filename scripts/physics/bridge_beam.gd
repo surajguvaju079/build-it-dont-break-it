@@ -1,5 +1,13 @@
 class_name BridgeBeam
 extends RefCounted
+# Rebuilt after topology or material changes; avoids repeated graph lookups per iteration.
+var point_a: BridgePoint
+var point_b: BridgePoint
+var inverse_a: float = 0.0
+var inverse_b: float = 0.0
+var inverse_sum: float = 0.0
+var tension_capacity: float = 1.0
+var compression_capacity: float = 1.0
 var a: int
 var b: int
 var material: BridgeMaterial

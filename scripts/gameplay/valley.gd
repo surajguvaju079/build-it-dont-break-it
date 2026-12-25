@@ -1,7 +1,7 @@
 class_name Valley
 extends Node2D
 var level: LevelConfig
-var time: float = 0.0
+var water: WaterSurface
 
 func configure(config: LevelConfig) -> void:
 	level = config
@@ -15,10 +15,10 @@ func configure(config: LevelConfig) -> void:
 		collision.shape = shape
 		ground.add_child(collision)
 		add_child(ground)
-	queue_redraw()
-
-func _process(delta: float) -> void:
-	time += delta
+	water = WaterSurface.new()
+	water.left = config.gap_left
+	water.right = config.gap_right
+	add_child(water)
 	queue_redraw()
 
 func _draw() -> void:
@@ -32,10 +32,7 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(0, 450), Vector2(230, 230), Vector2(440, 450), Vector2(690, 245), Vector2(1000, 470), Vector2(1200, 275), Vector2(1280, 340), Vector2(1280, 720), Vector2(0, 720)]), Color("8dc7c5"))
 	draw_colored_polygon(PackedVector2Array([Vector2(0, 520), Vector2(160, 390), Vector2(410, 535), Vector2(720, 390), Vector2(1050, 540), Vector2(1280, 395), Vector2(1280, 720), Vector2(0, 720)]), Color("73b6ab"))
 	draw_rect(Rect2(0, 594, 1280, 126), Color("48afc2"))
-	for i: int in 18:
-		var x: float = fmod(i * 89.0 + time * 15.0, 1330.0) - 30
-		var y: float = 608 + (i % 4) * 21
-		draw_line(Vector2(x, y), Vector2(x + 35, y), Color(0.72, 0.94, 0.92, 0.45), 3, true)
+
 	_cliff(0, level.gap_left, false)
 	_cliff(level.gap_right, 1280, true)
 	_tree(Vector2(70, level.road_height), 1.1)
@@ -77,3 +74,25 @@ func _sign_style() -> StyleBoxFlat:
 	style.bg_color = Color("244a54")
 	style.set_corner_radius_all(5)
 	return style
+
+class WaterSurface extends Node2D:
+	var left: float = 400.0
+	var right: float = 880.0
+	var time: float = 0.0
+	var redraw_elapsed: float = 0.0
+
+	func _process(delta: float) -> void:
+		time += delta
+		redraw_elapsed += delta
+		if redraw_elapsed >= 1.0 / 30.0:
+			redraw_elapsed = 0.0
+			queue_redraw()
+
+	func _draw() -> void:
+		for i: int in 18:
+			var x: float = fmod(i * 89.0 + time * 15.0, 1330.0) - 30
+			var y: float = 608 + (i % 4) * 21
+			var start_x: float = maxf(left, x)
+			var end_x: float = minf(right, x + 35)
+			if start_x < end_x:
+				draw_line(Vector2(start_x, y), Vector2(end_x, y), Color(0.72, 0.94, 0.92, 0.45), 3, true)

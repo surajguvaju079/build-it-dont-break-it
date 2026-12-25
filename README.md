@@ -12,7 +12,7 @@ A standalone, playable 2D bridge-building puzzle prototype for **Godot 4.5 stabl
 4. Build a deck between the two upper gold anchors. Add triangles to brace it, then press **Test bridge**.
 5. For an immediate crossing, press **Example bridge**, then **Test bridge**. The example costs **$502** of the **$1,150** budget.
 
-No addons, external assets, accounts, network services, or autoloads are required. All current scenery and vehicle artwork is original vector drawing in GDScript; the SVG application icon is included. The current prototype is silent.
+No addons, external assets, accounts, network services, or autoloads are required. All current scenery and vehicle artwork is original vector drawing in GDScript; the SVG application icon is included. The current prototype is silent; optional sound cue hooks are available, but generated clips could not be transferred locally in this session. See [the quality-pass record](data/QUALITY_PASS.md).
 
 From a terminal:
 
@@ -26,6 +26,12 @@ Use `godot4` instead of `godot` if that is your installation's executable name. 
 ```bash
 /snap/godot4/current/Godot_v4.5-stable_linux.x86_64 --editor --path .
 ```
+
+## Gameplay quality improvements
+
+Construction previews show price, span limits, endpoint targeting, and invalid-placement reasons before committing. A rejected endpoint keeps the starting joint selected for retry. Fixed anchors use square mounting plates; movable joints use circles. Selected materials show their maximum span and road/rope behavior, and a meter shows remaining budget.
+
+During crossing, amber members carry heavier stress and red members with **!** markers are near/over capacity. The HUD shows crossing progress, stress ratio, and broken-member count. Cosmetic fragments, confetti, restart particles, and animated result panels improve feedback without changing collision behavior. Cancel and Restart clean up pending gestures and transitions.
 
 ## Controls
 
@@ -90,13 +96,13 @@ Reserved directories have `.gitkeep` files. The functional prototype lives in th
 
 `BridgeGame` wires scene-local components using signals. `GameStateManager` owns the transitions **BUILDING → SIMULATING → LEVEL_COMPLETED / LEVEL_FAILED**, with Restart returning to BUILDING. The HUD emits action signals; it does not modify collision bodies or solve structural forces.
 
-`BridgeModel` stores the shared point/member graph, fixed anchors, placement validation, grid snapping, costs, refunds, duplicate detection, and orphan cleanup. `ConstructionInput` converts viewport pointer coordinates to world coordinates and sends validated edits to the model. Native primary touch uses the same construction handlers as mouse input; emulated mouse events are ignored by construction to prevent double placement, while UI buttons retain Godot's touch-to-mouse emulation.
+`BridgeModel` stores the shared point/member graph, fixed anchors, placement validation, grid snapping, costs, refunds, duplicate detection, orphan cleanup, and pure placement validation shared with previews. `ConstructionInput` converts viewport pointer coordinates to world coordinates and sends validated edits to the model. Native primary touch uses the same construction handlers as mouse input; emulated mouse events are ignored by construction to prevent double placement, while UI buttons retain Godot's touch-to-mouse emulation.
 
 `StructuralSolver` uses a bounded Verlet / position-based constraint solver at **60 physics ticks per second**, with four substeps and eighteen alternating-direction constraint iterations. Shared points are the structural joints. Member mass comes from length and material density. Gravity and truck contact loads act on movable points; fixed anchors have zero inverse mass. Axial constraints resist tension/compression; rope resists tension only. Triangulated graphs retain their shape, while unbraced chains can sag and fold.
 
-Each member records a force proxy derived from its constraint correction and substep duration, plus axial strain. Material tension/compression capacities, a span-length penalty (stronger for compression), smoothed stress, and an overload timer determine breakage. Stress coloring gives feedback before a member snaps. Damping, displacement limits, multiple substeps, and anchored constraints bound the simulation. This is a tunable gameplay model, not engineering analysis; values use gameplay kg·pixels/s² rather than SI newtons.
+Each member records a force proxy derived from its constraint correction and substep duration, plus axial strain. Cached material tension/compression capacities, a span-length penalty (stronger for compression), smoothed stress, and an overload timer determine breakage. Stress coloring gives feedback before a member snaps. Damping, displacement limits, multiple substeps, and anchored constraints bound the simulation. This is a tunable gameplay model, not engineering analysis; values use gameplay kg·pixels/s² rather than SI newtons.
 
-Godot **AnimatableBody2D** road surfaces follow intact deck members. A rounded **CharacterBody2D** truck uses Godot collision detection, gravity, floor snapping, and a driven horizontal velocity. Two downward wheel probes identify deck contacts and distribute `vehicle_mass × gravity` between member endpoints by contact position. Changing the exported vehicle `weight_scale` changes the transferred load. Solver physics runs before vehicle motion. This hybrid avoids a large rigid-body joint network and gives repeatable failure behavior.
+Godot **AnimatableBody2D** road surfaces follow intact deck members. Bodies are reused during edits and only driveable deck members receive collision shapes. A rounded **CharacterBody2D** truck uses Godot collision detection, gravity, floor snapping, and a driven horizontal velocity. Two downward wheel probes identify deck contacts and distribute `vehicle_mass × gravity` between member endpoints by contact position. Changing the exported vehicle `weight_scale` changes the transferred load. Solver physics runs before vehicle motion. This hybrid avoids a large rigid-body joint network and gives repeatable failure behavior.
 
 `BridgeRenderer` draws the graph, stress, joints, and construction grid independently of the solver. `Valley` draws the background and constructs cliff colliders from the level config. Vehicle success requires reaching the goal on a floor; falling below the configured boundary or exceeding the time limit fails the crossing. Structural breakage removes the affected road immediately; the crossing can still succeed if enough bridge survives.
 
@@ -124,7 +130,7 @@ To add a material, duplicate a `.tres` in `resources/materials/`, set its unique
 
 ## Display and Android
 
-`project.godot` selects the **Mobile** renderer, **landscape** orientation, and a **1280 × 720** base viewport. Canvas-item stretching with aspect **keep** scales the scene and UI uniformly, preserving the construction geometry and keeping the whole interface visible across aspect ratios. Ultrawide and portrait-shaped windows use letterboxing. The HUD uses containers for rows and bottom anchors for its toolbar; it does not depend on the device's native pixel resolution. Buttons have a minimum height of 48 design pixels. See [Godot 4.5 multiple-resolution settings](https://docs.godotengine.org/en/4.5/tutorials/rendering/multiple_resolutions.html).
+`project.godot` selects the **Mobile** renderer, **landscape** orientation, and a **1280 × 720** base viewport. Canvas-item stretching with aspect **keep** scales the scene and UI uniformly, preserving the construction geometry and keeping the whole interface visible across aspect ratios. Ultrawide and portrait-shaped windows use letterboxing. The HUD uses containers for rows and bottom anchors for its toolbar; it does not depend on the device's native pixel resolution. Buttons have a minimum height of 64 design pixels. On Android/iOS, density and viewport scaling increase this toward a 48-dp physical target, capped at 96 design pixels. Physical display safe bounds are mapped through letterboxing to keep the HUD inside cutouts and system insets. Extreme densities/insets still need device testing. See [Godot 4.5 multiple-resolution settings](https://docs.godotengine.org/en/4.5/tutorials/rendering/multiple_resolutions.html).
 
 The included **Android** export preset targets ARM64 and a development APK at `build/android/build-it-dont-break-it.apk`, with package ID `com.builditdontbreakit.prototype`. It contains no signing credentials. Before device testing:
 
@@ -143,9 +149,11 @@ Run the import/parser check, a startup smoke test, and integration tests:
 godot --headless --path . --editor --import --quit
 godot --headless --path . --quit-after 120
 godot --headless --path . --fixed-fps 60 --script tests/prototype_test.gd
+godot --headless --path . --fixed-fps 60 --script tests/quality_test.gd
+godot --headless --path . --script tests/performance_test.gd
 ```
 
-The integration suite instantiates the real game scene and exercises input, construction validation and costs, state transitions, the actual structural solver, Godot vehicle collisions, four crossing scenarios, restart, and rope behavior. It prints `VALIDATION COMPLETE: 0 failure(s)` on success and requests a nonzero exit code on failure. See `data/VALIDATION.md` for measured outcomes.
+The integration suite instantiates the real game scene and exercises input, construction validation and costs, state transitions, the actual structural solver, Godot vehicle collisions, four crossing scenarios, restart, and rope behavior. It prints `VALIDATION COMPLETE: 0 failure(s)` on success and requests a nonzero exit code on failure. See `data/VALIDATION.md` for original outcomes, and [data/QUALITY_PASS.md](data/QUALITY_PASS.md) for the gameplay/mobile pass, new tests, and before/after performance measurements.
 
 To regenerate the preview on a machine with a display:
 
@@ -172,5 +180,5 @@ The container's headless editor may report a blocked editor debug socket; the te
 - Intersections do not connect automatically. To create an intermediate joint, build shorter members meeting at that point.
 - Driveable surfaces are restricted to the original deck line; arbitrary ramps and multi-height road designs need explicit road-member tagging.
 - Only primary-finger construction is supported. Real device touch, Vulkan performance, screen cutouts, and Android lifecycle behavior still need testing.
-- Art is procedural and the prototype is silent. Add commissioned audio and further visual effects after the core interaction has been tested.
-- The first follow-up should be Android device testing and stress/budget tuning, then improved construction previews (cost and span), road tagging, and local design persistence. Broader progression and monetization remain outside scope.
+- Art is procedural and the prototype is silent. Optional sound cue hooks and visual effects are implemented; importing and reviewing local sound clips remains outstanding.
+- The first follow-up should be Android device testing, transferring and reviewing sound effects, and larger-graph profiling, then road tagging and local design persistence. Broader progression and monetization remain outside scope.
