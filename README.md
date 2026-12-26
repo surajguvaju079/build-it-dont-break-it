@@ -128,6 +128,18 @@ To add a material, duplicate a `.tres` in `resources/materials/`, set its unique
 4. Keep the gap inside the 1280 × 720 design space, provide at least one anchor (the first sets the snapping origin), align anchors to the grid, and keep the truck spawn/goal on the cliffs. Keep build bounds clear of the HUD.
 5. `ExampleBridge` is a teaching design specific to Sunny Gorge. Adapt its coordinates or hide the example button for different geometry. Level progression is outside this prototype's scope.
 
+## First physical Android playtest
+
+Read [docs/ANDROID_PLAYTEST.md](docs/ANDROID_PLAYTEST.md) for the inspected host/preset status, exact SDK/JDK/template setup, debug signing, APK build commands, installation/log capture, safe-area/touch audit, and on-device checklist. The current host's real debug export attempt failed because the toolchain/settings are incomplete; **no Android APK or device compatibility result is claimed**.
+
+A noninteractive host helper is available after configuring the toolchain and Godot editor paths:
+
+```bash
+bash tools/android/build_debug_apk.sh
+```
+
+Debug builds show a noninteractive, safe-area-fitted FPS and average/peak process-frame-time overlay. It is automatically disabled in release builds. The readings include frame pacing and are not GPU or solver-only measurements.
+
 ## Display and Android
 
 `project.godot` selects the **Mobile** renderer, **landscape** orientation, and a **1280 × 720** base viewport. Canvas-item stretching with aspect **keep** scales the scene and UI uniformly, preserving the construction geometry and keeping the whole interface visible across aspect ratios. Ultrawide and portrait-shaped windows use letterboxing. The HUD uses containers for rows and bottom anchors for its toolbar; it does not depend on the device's native pixel resolution. Buttons have a minimum height of 64 design pixels. On Android/iOS, density and viewport scaling increase this toward a 48-dp physical target, capped at 96 design pixels. Physical display safe bounds are mapped through letterboxing to keep the HUD inside cutouts and system insets. Extreme densities/insets still need device testing. See [Godot 4.5 multiple-resolution settings](https://docs.godotengine.org/en/4.5/tutorials/rendering/multiple_resolutions.html).
@@ -150,6 +162,8 @@ godot --headless --path . --editor --import --quit
 godot --headless --path . --quit-after 120
 godot --headless --path . --fixed-fps 60 --script tests/prototype_test.gd
 godot --headless --path . --fixed-fps 60 --script tests/quality_test.gd
+godot --headless --path . --fixed-fps 60 --script tests/android_playtest_test.gd
+python3 tests/test_android_build_helper.py
 godot --headless --path . --script tests/performance_test.gd
 ```
 

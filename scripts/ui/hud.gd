@@ -7,6 +7,7 @@ signal undo_requested
 signal delete_toggled(enabled: bool)
 signal example_requested
 signal clear_requested
+var debug_overlay: PlaytestOverlay
 var budget_label: Label
 var status_label: Label
 var hint_label: Label
@@ -177,6 +178,8 @@ Add triangles above or below to carry the truck's weight."
 	stress_label = Label.new()
 	stress_label.add_theme_font_size_override("font_size", 16)
 	progress_row.add_child(stress_label)
+	debug_overlay = preload("res://scenes/ui/playtest_overlay.tscn").instantiate()
+	safe_content.add_child(debug_overlay)
 	result_shade = ColorRect.new()
 	result_shade.color = Color(0.06, 0.18, 0.23, 0.35)
 	result_shade.size = Vector2(1280, 720)
