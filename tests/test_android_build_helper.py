@@ -36,7 +36,7 @@ fi
 if [[ "${FAKE_BAD_MANIFEST:-0}" == 1 ]]; then
   printf "package: name='wrong.package'\\n"
 else
-  printf "package: name='com.builditdontbreakit.prototype'\\napplication-debuggable\\nnative-code: 'arm64-v8a'\\n"
+  printf "package: name='com.builditdontbreakit.game'\\napplication-debuggable\\nnative-code: 'arm64-v8a'\\n"
 fi
 ''')
         self.env = dict(os.environ, GODOT_BIN=str(self.godot), ANDROID_HOME=str(self.sdk), JAVA_HOME=str(self.jdk))

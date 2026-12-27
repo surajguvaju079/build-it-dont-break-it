@@ -4,3 +4,15 @@ export_credentials.cfg
 *.apk
 *.aab
 build/
+shipthis-*.zip
+android/build/
+.gradle/
+.env
+.env.*
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+__pycache__/
+*.pyc

@@ -26,7 +26,7 @@ mkdir -p "$output_dir"
 candidate="$(mktemp "$output_dir/.debug-XXXXXXXX.apk")"
 trap 'rm -f -- "$candidate"' EXIT
 "$godot_bin" --headless --path "$project_dir" --editor --import --quit 2>&1 | tee "$output_dir/import.log"
-"$godot_bin" --headless --path "$project_dir" --export-debug Android "$candidate" 2>&1 | tee "$output_dir/debug-export.log"
+"$godot_bin" --headless --path "$project_dir" --export-debug "Android Debug" "$candidate" 2>&1 | tee "$output_dir/debug-export.log"
 if [[ ! -s "$candidate" ]]; then
   printf 'Export produced no APK. Read build/android/debug-export.log.\n' >&2
   exit 1
@@ -34,7 +34,7 @@ fi
 "$sdk_dir/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$candidate" 2>&1 | tee "$output_dir/debug-signature.log"
 badging="$("$sdk_dir/build-tools/35.0.0/aapt" dump badging "$candidate")"
 printf '%s\n' "$badging" > "$output_dir/debug-manifest.txt"
-if [[ "$badging" != *"package: name='com.builditdontbreakit.prototype'"* || "$badging" != *"application-debuggable"* || "$badging" != *"'arm64-v8a'"* ]]; then
+if [[ "$badging" != *"package: name='com.builditdontbreakit.game'"* || "$badging" != *"application-debuggable"* || "$badging" != *"'arm64-v8a'"* ]]; then
   printf 'APK manifest does not match the debug playtest package/ABI. Read build/android/debug-manifest.txt.\n' >&2
   exit 1
 fi

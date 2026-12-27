@@ -1,0 +1,98 @@
+{
+  "globs": {
+    "android": {
+      "exclude": [
+        "ios/**",
+        "*.ipa",
+        "*.xcarchive"
+      ],
+      "include": []
+    },
+    "base": {
+      "exclude": [
+        ".git",
+        ".gitignore",
+        "shipthis.json",
+        "shipthis-*.zip",
+        ".godot/**",
+        ".nomedia",
+        ".import/**",
+        "export.cfg",
+        "export_credentials.cfg",
+        "*.translation",
+        ".mono/**",
+        "data_*/**",
+        "mono_crash.*.json",
+        "*.apk",
+        "*.aab",
+        ".DS_Store",
+        "Thumbs.db",
+        "*.iml",
+        ".idea/",
+        ".vscode/",
+        ".gradle/",
+        "**/build/",
+        "local.properties",
+        "*.jks",
+        "*.keystore",
+        "keystore.properties",
+        ".cxx/",
+        ".externalNativeBuild/",
+        "*.log",
+        "*.tmp",
+        "*.temp",
+        "*.swp",
+        "*.swo",
+        "*~",
+        ".env",
+        ".git/**",
+        ".agents/**",
+        ".codex/**",
+        ".aws/**",
+        ".github/**",
+        "build/**",
+        "docs/**",
+        "tests/**",
+        "tools/**",
+        "data/**",
+        "export_templates/**",
+        "feature_profiles/**",
+        "script_templates/**",
+        "text_editor_themes/**",
+        "**/__pycache__/**",
+        "**/*.pyc",
+        ".env*",
+        "**/.env*",
+        "**/*.jks",
+        "**/*.keystore",
+        "**/*.pem",
+        "**/*.key",
+        "**/*.p12",
+        "**/*service-account*.json",
+        "**/credentials*.json",
+        "android/**"
+      ],
+      "include": [
+        "project.godot",
+        "export_presets.cfg",
+        "assets/**/*",
+        "scenes/**/*",
+        "scripts/**/*",
+        "resources/**/*",
+        "addons/**/*"
+      ]
+    },
+    "ios": {
+      "exclude": [
+        "android/**",
+        "*.apk",
+        "*.aab",
+        ".gradle/**"
+      ],
+      "include": []
+    }
+  },
+  "project": {
+    "id": "44b19b03-b5bf-4e79-8a07-1d5b52ff6e33"
+  }
+}

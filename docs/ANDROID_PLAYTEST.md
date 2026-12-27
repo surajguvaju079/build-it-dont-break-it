@@ -1,6 +1,8 @@
 # First physical Android playtest
 
-Prepared **2026-12-25** for **Godot 4.5.stable.official.876b29033**. This document is a preparation/runbook, not an Android compatibility certificate.
+Local-toolchain audit prepared **2026-12-25** for **Godot 4.5.stable.official.876b29033**, updated **2026-12-26** for the separate **Android Debug** preset and stable `.game` package. This is the optional local-build/device runbook, not an Android compatibility certificate.
+
+**ShipThis is now the primary APK/AAB build workflow; local SDK setup below is optional for cloud builds.** See [SHIPTHIS.md](SHIPTHIS.md). The primary `Android` preset now uses Gradle/AAB/API 36; `Android Debug` preserves this guide's local prebuilt-template APK workflow. The stable package was selected before any APK was built.
 
 **Current result: the real debug export attempt failed with exit code 1; no APK was created. No physical device installation or playtest has been completed.** Desktop checks and a mocked build-helper test do not establish Android compatibility.
 
@@ -8,8 +10,8 @@ Prepared **2026-12-25** for **Godot 4.5.stable.official.876b29033**. This docume
 
 | Item | Configuration / observed state |
 | --- | --- |
-| Preset | `Android`, signed debug APK, prebuilt templates (`use_gradle_build=false`) |
-| Package | `com.builditdontbreakit.prototype`, version `0.1.0`, code `1` |
+| Local preset | `Android Debug`, signed debug APK, prebuilt templates (`use_gradle_build=false`) |
+| Package | `com.builditdontbreakit.game`, version `0.1.0`, code `1` |
 | Architecture | ARM64 only (`arm64-v8a`); ARMv7 and x86 are disabled |
 | Output | `build/android/build-it-dont-break-it.apk` |
 | Rendering | Mobile, including the mobile-platform renderer override |
@@ -117,7 +119,7 @@ The equivalent underlying Godot export commands are:
 ```bash
 mkdir -p build/android
 "$GODOT_BIN" --headless --path . --editor --import --quit
-"$GODOT_BIN" --headless --path . --export-debug Android \
+"$GODOT_BIN" --headless --path . --export-debug "Android Debug" \
   build/android/build-it-dont-break-it.apk
 
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs \
@@ -126,7 +128,7 @@ mkdir -p build/android
   build/android/build-it-dont-break-it.apk
 ```
 
-Check the command exit codes. Badging must identify `com.builditdontbreakit.prototype`, `arm64-v8a`, and `application-debuggable`; also record the actual `sdkVersion` / `targetSdkVersion`. The current non-Gradle preset does not explicitly override the template's SDK manifest levels. No network permission is requested by the preset; the built APK manifest is the final authority.
+Check the command exit codes. Badging must identify `com.builditdontbreakit.game`, `arm64-v8a`, and `application-debuggable`; also record the actual `sdkVersion` / `targetSdkVersion`. The current non-Gradle preset does not explicitly override the template's SDK manifest levels. No network permission is requested by the preset; the built APK manifest is the final authority.
 
 Do not use `--export-release` for this first playtest. The debug overlay is intentionally unavailable in release exports. Its release guard is covered by desktop logic tests; a release APK has not been built or run here.
 
@@ -149,7 +151,7 @@ adb -d install -r build/android/build-it-dont-break-it.apk
 adb -d shell am start -W \
   -a android.intent.action.MAIN \
   -c android.intent.category.LAUNCHER \
-  -p com.builditdontbreakit.prototype
+  -p com.builditdontbreakit.game
 ```
 
 `-r` retains app data when the installed package was signed by the same key. If installation reports a signature mismatch, use the original debug keystore or explicitly remove the old installation after deciding its data may be discarded. The helper does not uninstall anything. An `unauthorized` or `offline` device has not passed installation readiness. A 32-bit-only phone cannot install this ARM64 preset.
@@ -159,7 +161,7 @@ adb -d shell am start -W \
 After the app launches, collect logs for its process in another terminal; stop capture with Ctrl+C:
 
 ```bash
-playtest_pid="$(adb -d shell pidof -s com.builditdontbreakit.prototype | tr -d '\r')"
+playtest_pid="$(adb -d shell pidof -s com.builditdontbreakit.game | tr -d '\r')"
 test -n "$playtest_pid"
 adb -d logcat --pid="$playtest_pid" -v threadtime > build/android/device-logcat.txt
 ```
@@ -175,7 +177,7 @@ Capture a screen showing the safe-area layout and debug timing:
 
 ```bash
 adb -d exec-out screencap -p > build/android/device-playtest.png
-adb -d shell dumpsys gfxinfo com.builditdontbreakit.prototype framestats \
+adb -d shell dumpsys gfxinfo com.builditdontbreakit.game framestats \
   > build/android/device-gfxinfo.txt
 ```
 
@@ -209,10 +211,10 @@ Do not tune the solver, materials, or level to hide a device problem during this
 - **Touch routing:** no production input change was needed. Construction captures native releases after world-origin gestures, ignores emulated mouse events for placement, and ignores secondary fingers. New tests inject native and emulated sequences over UI controls in both release orders. Physical Android event ordering, OS edge gestures, and interruptions still need the phone test.
 - **Overlay:** added under the existing safe HUD container, ignoring mouse/touch. A [desktop-only Mobile Vulkan capture](../data/android-debug-overlay-desktop.png) was inspected for readable timing text and placement outside the construction area. It updates at about 2 Hz using constant-size counters. Release builds hide it, disable processing, and create no metric label. No autoload, game state, or physics dependency was added.
 - **Rendering/resources:** the project uses GDScript, normal Godot 2D drawing/controls, `.tscn`/`.tres` resources, and an imported SVG. No C#, native extensions, external addons, custom shaders, or host-only runtime paths were found. Desktop import/resource loading and Mobile Vulkan rendering can check these paths, but not Android driver behavior. The source SVG launcher icon is 128×128; final launcher scaling/adaptive appearance is still a cosmetic device check. Debug tooling/data are excluded from exports.
-- **Actual export attempt:** `--headless --path . --export-debug Android build/android/build-it-dont-break-it.apk` returned **1**, citing missing debug/release templates, no configured debug key, invalid Java path, and missing SDK/build-tools paths. **No APK was produced.** The build helper also stopped with **2** on the actual partial SDK because Build-Tools 35.0.0 were absent.
+- **Historical local export attempt (2026-12-25, when the legacy preset was still named `Android`):** `--headless --path . --export-debug Android build/android/build-it-dont-break-it.apk` returned **1**, citing missing debug/release templates, no configured debug key, invalid Java path, and missing SDK/build-tools paths. **No APK was produced.** The build helper also stopped with **2** on the actual partial SDK because Build-Tools 35.0.0 were absent.
 - **Scope:** no gameplay mechanics, solver equations, material values, level geometry, game modes, progression, advertisements, analytics, or backend changes.
 
-Recorded desktop results: **76** existing prototype assertions, **47** existing quality assertions, and **32** new Android-preparation assertions passed (**155 total**). All **7** mocked build-helper test cases passed. The 120-frame headless startup check was clean. A desktop Mobile Vulkan launch on llvmpipe rendered the overlay without runtime errors; its timing values are desktop software-renderer measurements, not phone results. Android build/installation remains blocked as described above.
+Recorded desktop results: **76** existing prototype assertions, **47** existing quality assertions, and **34** Android-preparation assertions passed after the cloud/local preset split (**157 total**). All **7** mocked build-helper test cases passed. The 120-frame headless startup check was clean. A desktop Mobile Vulkan launch on llvmpipe rendered the overlay without runtime errors; its timing values are desktop software-renderer measurements, not phone results. Android build/installation remains blocked as described above.
 
 Re-run preparation checks:
 
